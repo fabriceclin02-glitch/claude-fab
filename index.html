@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Fab — Pont Muse–Claude</title>
+<meta name="description" content="Claude Fab — l'outil interne de Fab et Muse. Interface LLM branchée sur la chaîne de clés gratuites (Groq, DashScope, OpenRouter).">
+<style>
+  :root{
+    --bg:#0b0b14; --panel:#14142a; --panel2:#1b1b33; --line:#2a2a4d;
+    --violet:#8b5cf6; --cyan:#22d3ee; --txt:#eceaf6; --mut:#9a97b8;
+    --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; display:flex; flex-direction:column}
+  header{display:flex; align-items:center; gap:14px; padding:12px 18px; background:linear-gradient(90deg,#17122e,#0e1a2e); border-bottom:1px solid var(--line); flex-wrap:wrap}
+  .logo{width:40px;height:40px;border-radius:50%;background:conic-gradient(from 0deg,var(--violet),var(--cyan),var(--violet));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:#fff;box-shadow:0 0 18px rgba(139,92,246,.55);flex:none}
+  header h1{font-size:20px;letter-spacing:.4px}
+  header h1 span{background:linear-gradient(90deg,var(--violet),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+  header .sub{font-size:12px;color:var(--mut)}
+  .spacer{flex:1}
+  select,button,input,textarea{font:inherit;color:var(--txt)}
+  select{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;max-width:300px}
+  button{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 13px;cursor:pointer}
+  button:hover{border-color:var(--violet)}
+  button.primary{background:linear-gradient(90deg,var(--violet),#6d28d9);border:none;font-weight:600}
+  button:disabled{opacity:.45;cursor:default}
+  #statut{font-size:12px;color:var(--mut);padding:6px 18px;border-bottom:1px solid var(--line);background:#0e0e1c}
+  #statut b{color:var(--cyan);font-weight:600}
+  main{flex:1;overflow-y:auto;padding:20px 16px}
+  #fil{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .msg{max-width:88%;padding:12px 15px;border-radius:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
+  .msg.user{align-self:flex-end;background:linear-gradient(135deg,#3b2a6d,#25355e);border:1px solid #4c3a8a}
+  .msg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+  .msg.sys{align-self:center;background:transparent;border:1px dashed var(--line);color:var(--mut);font-size:13px;max-width:95%}
+  .msg .meta{font-size:11px;color:var(--mut);margin-bottom:5px}
+  .msg .acts{margin-top:8px;display:flex;gap:8px}
+  .msg .acts button{font-size:12px;padding:4px 9px}
+  .msg img.att{max-width:260px;border-radius:10px;display:block;margin-top:8px}
+  .vide{color:var(--mut);text-align:center;margin-top:7vh;line-height:1.7}
+  .vide .gros{font-size:22px;color:var(--txt)}
+  footer{border-top:1px solid var(--line);background:#0e0e1c;padding:12px 16px}
+  #saisie{max-width:860px;margin:0 auto;display:flex;gap:9px;align-items:flex-end}
+  #texte{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;resize:none;max-height:150px;min-height:46px}
+  .iconbtn{width:46px;height:46px;flex:none;font-size:19px;display:flex;align-items:center;justify-content:center}
+  #joint{display:none;max-width:860px;margin:0 auto 8px;font-size:13px;color:var(--cyan)}
+  dialog{background:var(--panel);color:var(--txt);border:1px solid var(--violet);border-radius:16px;padding:22px;max-width:560px;width:92vw;max-height:86vh;overflow-y:auto}
+  dialog::backdrop{background:rgba(0,0,0,.65)}
+  dialog h2{font-size:17px;margin-bottom:6px}
+  dialog p{font-size:13px;color:var(--mut);line-height:1.55;margin-bottom:12px}
+  .prov{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .prov h3{font-size:14px;margin-bottom:7px}
+  .prov h3 em{font-style:normal;color:var(--cyan);font-size:12px}
+  .lignecle{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:5px 0;border-top:1px dashed var(--line)}
+  .lignecle button{font-size:11px;padding:3px 8px}
+  .ajout{display:flex;gap:7px;margin-top:8px}
+  .ajout input{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+  .cool{color:var(--warn)} .act{color:var(--ok)}
+  .fermer{margin-top:6px;width:100%}
+  #creer{max-width:860px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+  #creer button{font-size:13px}
+  #btnVocal.actif{background:linear-gradient(90deg,var(--violet),#6d28d9);border:none;font-weight:700;color:#fff}
+  #dlgRendu{max-width:920px;width:96vw}
+  #dlgRendu iframe{width:100%;height:52vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+  #dlgRendu video{width:100%;border-radius:10px;background:#000}
+  #dlgRendu .barre{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  @media (max-width:640px){ .msg{max-width:95%} header h1{font-size:17px} select{max-width:190px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">CF</div>
+  <div>
+    <h1>Claude <span>Fab</span></h1>
+    <div class="sub">Tu parles à Muse · Claude Fab exécute · Pont Muse–Claude, entre nous</div>
+  </div>
+  <div class="spacer"></div>
+  <select id="modele" title="Choisir le modèle"></select>
+  <button id="btnJournal">📋 Missions</button>
+  <button id="btnCles">🔑 Mes clés</button>
+  <button id="btnEffacer" title="Effacer la conversation">🗑️</button>
+</header>
+<div id="statut">Chargement…</div>
+<main id="zone"><div id="fil"></div></main>
+<footer>
+  <div id="creer">
+    <span>Produire :</span>
+    <button id="btnSite">🌐 Un site web</button>
+    <button id="btnVideo">🎬 Une vidéo</button>
+    <button id="btnApp">📱 Une application</button>
+    <button id="btnVocal">🎧 Parler à Muse en direct</button>
+  </div>
+  <div id="joint"></div>
+  <div id="saisie">
+    <button class="iconbtn" id="btnImage" title="Joindre une image (modèle vision)">🖼️</button>
+    <button class="iconbtn" id="btnAudio" title="Joindre un audio à transcrire (Whisper)">🎙️</button>
+    <textarea id="texte" rows="1" placeholder="Écris à Claude Fab… (Entrée pour envoyer)"></textarea>
+    <button class="iconbtn primary" id="btnEnvoyer" title="Envoyer">➤</button>
+  </div>
+  <input type="file" id="fImage" accept="image/*" hidden>
+  <input type="file" id="fAudio" accept="audio/*" hidden>
+</footer>
+
+<dialog id="dlgJournal">
+  <h2>📋 Missions — le raccord Muse</h2>
+  <p>Chaque demande que tu fais à Muse ici devient une mission pour Claude Fab : elle est journalisée sur ton appareil, avec son résultat. Exporte le journal et donne-le à Muse (dans ton application Muse ou au Pont) : c'est le même raccord missions / résultats / journal que côté agent.</p>
+  <div id="listeJournal"></div>
+  <div class="barre" style="display:flex;gap:8px;margin-top:12px">
+    <button id="btnExporterJournal" class="primary">⬇️ Exporter le journal (JSON)</button>
+    <button id="btnFermerJournal">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="dlgRendu">
+  <h2 id="renduTitre">Rendu</h2>
+  <p id="renduInfo"></p>
+  <div id="renduCorps"></div>
+  <div class="barre">
+    <button id="btnTelecharger" class="primary">⬇️ Télécharger</button>
+    <button id="btnFermerRendu">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="dlgCles">
+  <h2>🔑 Le coffre de Claude Fab</h2>
+  <p>Les clés se collent ici, sur ton appareil : elles restent dans <b>ton navigateur</b>, jamais dans le code de la page ni sur GitHub. Saisie masquée — seuls les 4 derniers caractères s'affichent. Rotation automatique entre tes clés et bascule sur quota, comme dans le coffre de l'agent.</p>
+  <div id="listeCles"></div>
+  <button class="fermer" id="btnFermerCles">Fermer</button>
+</dialog>
+
+<script>
+"use strict";
+/* ============ Claude Fab — connecteur partagé (coffre local navigateur) ============
+   Aucune clé dans ce code. Les clés vivent dans le localStorage de TON navigateur.
+   Rotation + bascule sur quota (429/402 -> cooldown 1 h), chaîne Groq -> DashScope -> OpenRouter. */
+const FOURNISSEURS = {
+  groq:       { nom:"Groq",       base:"https://api.groq.com/openai/v1" },
+  dashscope:  { nom:"DashScope (Alibaba)", base:"https://dashscope-intl.aliyuncs.com/compatible-mode/v1" },
+  openrouter: { nom:"OpenRouter", base:"https://openrouter.ai/api/v1" }
+};
+const MODELES = [
+  { id:"gpt-oss-120b",   label:"GPT-OSS 120B · Groq (défaut)", f:"groq",       modele:"openai/gpt-oss-120b" },
+  { id:"gpt-oss-20b",    label:"GPT-OSS 20B · Groq (rapide)",  f:"groq",       modele:"openai/gpt-oss-20b" },
+  { id:"qwen-vision",    label:"Qwen3 Vision · Groq",          f:"groq",       modele:"qwen/qwen3.8-27b", vision:true },
+  { id:"qwen-coder",     label:"Qwen-Coder · DashScope (code)",f:"dashscope",  modele:"qwen-coder-turbo" },
+  { id:"or-free",        label:"Relais gratuit · OpenRouter",  f:"openrouter", modele:"openrouter/free" }
+];
+const CHAINE = ["groq","dashscope","openrouter"];
+const COOLDOWN_MS = 60*60*1000;
+const $ = s => document.querySelector(s);
+
+function lireCoffre(){
+  try { return JSON.parse(localStorage.getItem("claudefab_coffre") || "{}"); }
+  catch(e){ return {}; }
+}
+function ecrireCoffre(c){ localStorage.setItem("claudefab_coffre", JSON.stringify(c)); }
+function clesDe(f){
+  const c = lireCoffre();
+  return (c[f] || []).map((v,i)=>({ id:f+"-"+i, valeur:v, cool:(c["cool_"+f+"_"+i]||0) }));
+}
+function marquerQuota(f, idx){
+  const c = lireCoffre();
+  c["cool_"+f+"_"+idx] = Date.now() + COOLDOWN_MS;
+  ecrireCoffre(c);
+}
+function candidats(f){
+  const now = Date.now();
+  return clesDe(f).map((k,i)=>({...k, idx:i})).filter(k => (k.cool||0) <= now);
+}
+function aUneCle(f){ return candidats(f).length > 0; }
+
+async function fetchAvecRotation(f, chemin, options){
+  const liste = candidats(f);
+  if(!liste.length) return { attente:true };
+  let dernier = null;
+  for(const k of liste){
+    const opt = JSON.parse(JSON.stringify(options || {}));
+    opt.headers = Object.assign({}, (options && options.headers) || {},
+      { "Authorization":"Bearer " + k.valeur });
+    if(options && options.body instanceof FormData){ opt.body = options.body; }
+    try {
+      const r = await fetch(FOURNISSEURS[f].base + chemin, opt);
+      if(r.status === 429 || r.status === 402){ marquerQuota(f, k.idx); dernier = r; continue; }
+      return { reponse:r, cle:k };
+    } catch(e){ dernier = e; }
+  }
+  return { erreur:dernier };
+}
+}
+
+const SYSTEME = "Tu es Claude Fab, l'agent d'exécution interne de Fab (Clipia Studio). Dans cette interface, Fab parle " +
+  "directement à Muse (Meta) : Muse est la couche conversationnelle et de supervision — elle reçoit la demande, " +
+  "te la transmet comme une mission, relit ton résultat et le rapporte à Fab. Toi, tu exécutes la mission avec ton " +
+  "cerveau : les modèles open source gratuits de la chaîne de Fab (Groq en tête, DashScope, OpenRouter), en sachant " +
+  "exploiter tout ce que Groq propose : raisonnement, vision, transcription Whisper, texte-vers-voix, multilingue. " +
+  "Réponds dans la langue de l'utilisateur, de façon directe et utile, sans inventer de faits.";
+
+let historique = [];
+try { historique = JSON.parse(localStorage.getItem("claudefab_hist") || "[]"); } catch(e){ historique = []; }
+let imageJointe = null; // data URL
+let enCours = false;
+
+const selModele = $("#modele");
+MODELES.forEach(m => {
+  const o = document.createElement("option");
+  o.value = m.id; o.textContent = m.label; selModele.appendChild(o);
+});
+selModele.value = localStorage.getItem("claudefab_modele") || "gpt-oss-120b";
+selModele.addEventListener("change", () => {
+  localStorage.setItem("claudefab_modele", selModele.value); majStatut();
+});
+function modeleChoisi(){ return MODELES.find(m => m.id === selModele.value) || MODELES[0]; }
+
+function majStatut(){
+  const m = modeleChoisi();
+  const parts = CHAINE.map(f => {
+    const n = candidats(f).length, t = clesDe(f).length;
+    return FOURNISSEURS[f].nom + " : " + (t === 0 ? "aucune clé" : n + "/" + t + " clé(s) prête(s)");
+  });
+  $("#statut").innerHTML = "Modèle : <b>" + m.label + "</b> · " + parts.join(" · ") +
+    (aUneCle(m.f) ? "" : " · ⚠️ pas de clé pour ce modèle : ouvre « Mes clés »");
+}
+
+function ajouterMsg(role, texte, meta, image){
+  const fil = $("#fil");
+  const vide = fil.querySelector(".vide"); if(vide) vide.remove();
+  const d = document.createElement("div");
+  d.className = "msg " + (role === "user" ? "user" : role === "sys" ? "sys" : "bot");
+  if(meta){ const s = document.createElement("div"); s.className = "meta"; s.textContent = meta; d.appendChild(s); }
+  const corps = document.createElement("div"); corps.textContent = texte || ""; d.appendChild(corps);
+  if(image){ const im = document.createElement("img"); im.className = "att"; im.src = image; d.appendChild(im); }
+  if(role === "bot" && texte){
+    const acts = document.createElement("div"); acts.className = "acts";
+    const b = document.createElement("button"); b.textContent = "🔊 Écouter";
+    b.addEventListener("click", () => ecouter(texte, b));
+    acts.appendChild(b); d.appendChild(acts);
+  }
+  fil.appendChild(d);
+  $("#zone").scrollTop = $("#zone").scrollHeight;
+  return corps;
+}
+function rendreHistorique(){
+  $("#fil").innerHTML = "";
+  if(!historique.length){
+    const d = document.createElement("div"); d.className = "vide";
+    d.innerHTML = "<div class='gros'>Salut Fab 👋</div>Ici, tu parles <b>directement à Muse</b>, comme dans ton application Muse.<br>" +
+      "Je transmets tes demandes à <b>Claude Fab</b>, qui les exécute avec ta chaîne gratuite (Groq en tête), puis je relis et je te rapporte le résultat.<br>" +
+      "Rentre ta clé Groq dans « 🔑 Mes clés » et on y va — discussion, code, vision, voix, productions.<br>" +
+      "<small>Entre nous : cette page ne contient aucune clé, tout reste sur ton appareil.</small>";
+    $("#fil").appendChild(d); return;
+  }
+  historique.forEach(h => { if(h.role !== "system") ajouterMsg(h.role === "user" ? "user" : "bot", contenuTexte(h.content), h.meta || "", h.image || null); });
+}
+function contenuTexte(c){
+  if(typeof c === "string") return c;
+  if(Array.isArray(c)) return c.filter(p => p.type === "text").map(p => p.text).join("\n");
+  return "";
+}
+function sauverHist(){ localStorage.setItem("claudefab_hist", JSON.stringify(historique.slice(-60))); }
+async function discuter(messages, m){
+  const ordre = [m.f].concat(CHAINE.filter(f => f !== m.f));
+  for(const f of ordre){
+    if(!aUneCle(f)) continue;
+    const modeleId = (f === m.f) ? m.modele : (f === "groq" ? "openai/gpt-oss-120b" : f === "dashscope" ? "qwen-turbo" : "openrouter/free");
+    const res = await fetchAvecRotation(f, "/chat/completions", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ model: modeleId, messages: messages, stream:true, temperature:0.7 })
+    });
+    if(res.attente) continue;
+    if(res.erreur || !res.reponse) continue;
+    if(!res.reponse.ok){
+      if(res.reponse.status === 429 || res.reponse.status === 402) continue;
+      const t = await res.reponse.text().catch(()=>"");
+      return { erreur: FOURNISSEURS[f].nom + " a répondu HTTP " + res.reponse.status + " — " + t.slice(0,220) };
+    }
+    return { flux: res.reponse, fournisseur: f, modele: modeleId };
+  }
+  return { attente:true };
+}
+
+async function lireFlux(reponse, corpsEl){
+  const lecteur = reponse.body.getReader();
+  const deco = new TextDecoder();
+  let tampon = "", texte = "";
+  while(true){
+    const mor = await lecteur.read();
+    if(mor.done) break;
+    tampon += deco.decode(mor.value, { stream:true });
+    const lignes = tampon.split("\n");
+    tampon = lignes.pop();
+    for(const l of lignes){
+      const s = l.trim();
+      if(!s.startsWith("data:")) continue;
+      const data = s.slice(5).trim();
+      if(data === "[DONE]") continue;
+      try {
+        const j = JSON.parse(data);
+        const delta = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || "";
+        if(delta){ texte += delta; corpsEl.textContent = texte; $("#zone").scrollTop = $("#zone").scrollHeight; }
+      } catch(e){ }
+    }
+  }
+  return texte;
+}
+
+async function envoyer(){
+  if(enCours) return;
+  const ta = $("#texte");
+  const texte = ta.value.trim();
+  if(!texte && !imageJointe) return;
+  const m = modeleChoisi();
+  let contenu;
+  if(imageJointe){
+    if(!m.vision){ ajouterMsg("sys", "⚠️ Le modèle choisi ne fait pas la vision. Choisis « Qwen3 Vision · Groq » pour analyser une image."); return; }
+    contenu = [ { type:"text", text: texte || "Décris et analyse cette image." },
+                { type:"image_url", image_url:{ url: imageJointe } } ];
+  } else contenu = texte;
+  const userMsg = { role:"user", content: contenu, image: imageJointe || null };
+  historique.push(userMsg);
+  ajouterMsg("user", texte || "(image)", "", imageJointe);
+  ta.value = ""; ta.style.height = "auto";
+  const imgMemo = imageJointe; imageJointe = null; majJoint();
+  enCours = true; $("#btnEnvoyer").disabled = true;
+  ajouterMsg("sys", "🧭 Muse transmet ta demande à Claude Fab…");
+  const corps = ajouterMsg("bot", "…", "Claude Fab exécute · " + m.label);
+  try {
+    const messages = [{ role:"system", content: SYSTEME }].concat(
+      historique.map(h => ({ role: h.role, content: h.content })));
+    const r = await discuter(messages, m);
+    if(r.attente){
+      corps.textContent = "⏳ En attente de clé : aucune clé utilisable pour " + FOURNISSEURS[m.f].nom +
+        " (ni en relais). Ouvre « 🔑 Mes clés », colle ta clé, et réessaie — rien n'a été consommé.";
+      historique.pop(); sauverHist();
+    } else if(r.erreur){
+      corps.textContent = "❌ " + r.erreur; historique.pop(); sauverHist();
+    } else {
+      const final = await lireFlux(r.flux, corps);
+      const botMsg = { role:"assistant", content: final || "(réponse vide)", meta: "Claude Fab · " + r.modele + " (" + FOURNISSEURS[r.fournisseur].nom + ") — relu et rapporté par Muse" };
+      if(window.journaliser) journaliser("conversation", texte.slice(0,120), "terminée", r.modele);
+      historique.push(botMsg); sauverHist();
+      const parent = corps.parentElement;
+      const meta = parent.querySelector(".meta");
+      if(meta) meta.textContent = botMsg.meta;
+      const acts = document.createElement("div"); acts.className = "acts";
+      const b = document.createElement("button"); b.textContent = "🔊 Écouter";
+      b.addEventListener("click", () => ecouter(botMsg.content, b));
+      acts.appendChild(b); parent.appendChild(acts);
+    }
+  } catch(e){
+    corps.textContent = "❌ Connexion impossible : " + e.message + " (vérifie ta connexion — la page appelle le fournisseur directement).";
+    historique.pop(); sauverHist();
+  }
+  enCours = false; $("#btnEnvoyer").disabled = false; majStatut();
+}
+async function transcrire(fichier){
+  if(!aUneCle("groq")){ ajouterMsg("sys", "⏳ Transcription : il faut une clé Groq (Whisper). Ouvre « 🔑 Mes clés »."); return; }
+  ajouterMsg("sys", "🎙️ Transcription de « " + fichier.name + " » par Whisper…");
+  const fd = new FormData();
+  fd.append("file", fichier);
+  fd.append("model", "whisper-large-v3-turbo");
+  const res = await fetchAvecRotation("groq", "/audio/transcriptions", { method:"POST", body: fd });
+  if(res.attente){ ajouterMsg("sys", "⏳ Toutes les clés Groq sont en quota ou absentes."); return; }
+  if(res.erreur || !res.reponse || !res.reponse.ok){
+    ajouterMsg("sys", "❌ Transcription impossible (" + (res.reponse ? "HTTP " + res.reponse.status : "réseau") + ")."); return;
+  }
+  const j = await res.reponse.json().catch(()=>null);
+  const txt = (j && j.text) || "(transcription vide)";
+  historique.push({ role:"user", content:"Transcription de mon audio « " + fichier.name + " » :\n" + txt });
+  ajouterMsg("user", "🎙️ " + txt, "Whisper · Groq");
+  sauverHist(); majStatut();
+}
+
+async function ecouter(texte, btn){
+  if(!aUneCle("groq")){ alert("Il faut une clé Groq pour la voix (Orpheus). Ouvre « Mes clés »."); return; }
+  btn.disabled = true; const avant = btn.textContent; btn.textContent = "🔊 Génération…";
+  const res = await fetchAvecRotation("groq", "/audio/speech", {
+    method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ model:"canopylabs/orpheus-v1-english", input: texte.slice(0, 900), voice:"troy", response_format:"wav" })
+  });
+  if(res.reponse && res.reponse.ok){
+    const blob = await res.reponse.blob();
+    const audio = new Audio(URL.createObjectURL(blob));
+    audio.play();
+    btn.textContent = "🔊 Lecture…";
+    audio.onended = () => { btn.textContent = avant; btn.disabled = false; };
+  } else {
+    btn.textContent = avant; btn.disabled = false;
+    alert("Voix impossible pour le moment (" + (res.reponse ? "HTTP " + res.reponse.status : "aucune clé prête") + ").");
+  }
+  majStatut();
+}
+
+function majJoint(){
+  const j = $("#joint");
+  if(imageJointe){ j.style.display = "block"; j.textContent = "🖼️ Image jointe — elle partira avec ton prochain message (modèle vision). ";
+    const x = document.createElement("button"); x.textContent = "retirer"; x.addEventListener("click", () => { imageJointe = null; majJoint(); });
+    j.appendChild(x);
+  } else { j.style.display = "none"; j.textContent = ""; }
+}
+$("#btnImage").addEventListener("click", () => $("#fImage").click());
+$("#fImage").addEventListener("change", e => {
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { imageJointe = rd.result; majJoint(); };
+  rd.readAsDataURL(f); e.target.value = "";
+});
+$("#btnAudio").addEventListener("click", () => $("#fAudio").click());
+$("#fAudio").addEventListener("change", e => {
+  const f = e.target.files[0]; if(!f) return;
+  transcrire(f); e.target.value = "";
+});
+
+$("#btnEnvoyer").addEventListener("click", envoyer);
+$("#texte").addEventListener("keydown", e => {
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); envoyer(); }
+});
+$("#texte").addEventListener("input", e => {
+  e.target.style.height = "auto";
+  e.target.style.height = Math.min(e.target.scrollHeight, 150) + "px";
+});
+$("#btnEffacer").addEventListener("click", () => {
+  if(confirm("Effacer toute la conversation ?")){ historique = []; sauverHist(); rendreHistorique(); }
+});
+
+function rendreCles(){
+  const zone = $("#listeCles"); zone.innerHTML = "";
+  CHAINE.forEach(f => {
+    const boite = document.createElement("div"); boite.className = "prov";
+    const h = document.createElement("h3");
+    h.innerHTML = FOURNISSEURS[f].nom + " <em>" + FOURNISSEURS[f].base + "</em>";
+    boite.appendChild(h);
+    const c = lireCoffre(); const arr = c[f] || [];
+    if(!arr.length){
+      const p = document.createElement("div"); p.style.fontSize = "13px"; p.style.color = "var(--mut)";
+      p.textContent = "Aucune clé pour l'instant."; boite.appendChild(p);
+    }
+    arr.forEach((v, i) => {
+      const l = document.createElement("div"); l.className = "lignecle";
+      const cool = (c["cool_"+f+"_"+i] || 0) > Date.now();
+      const s = document.createElement("span");
+      s.innerHTML = "••••" + v.slice(-4) + " — " + (cool ? "<span class='cool'>quota, en pause</span>" : "<span class='act'>prête</span>");
+      const b = document.createElement("button"); b.textContent = "retirer";
+      b.addEventListener("click", () => {
+        const cc = lireCoffre(); cc[f].splice(i, 1); delete cc["cool_"+f+"_"+i]; ecrireCoffre(cc);
+        rendreCles(); majStatut();
+      });
+      l.appendChild(s); l.appendChild(b); boite.appendChild(l);
+    });
+    const aj = document.createElement("div"); aj.className = "ajout";
+    const inp = document.createElement("input");
+    inp.type = "password"; inp.placeholder = "Colle ta clé " + FOURNISSEURS[f].nom + "…"; inp.autocomplete = "off";
+    const b = document.createElement("button"); b.textContent = "Ajouter";
+    b.addEventListener("click", () => {
+      const v = inp.value.trim(); if(!v) return;
+      const cc = lireCoffre(); cc[f] = cc[f] || []; cc[f].push(v); ecrireCoffre(cc);
+      rendreCles(); majStatut();
+    });
+    aj.appendChild(inp); aj.appendChild(b); boite.appendChild(aj);
+    zone.appendChild(boite);
+  });
+}
+$("#btnCles").addEventListener("click", () => { rendreCles(); $("#dlgCles").showModal(); });
+$("#btnFermerCles").addEventListener("click", () => $("#dlgCles").close());
+
+rendreHistorique();
+majStatut();
+</script>
+<script>
+"use strict";
+/* ===== Claude Fab — productions (sites, vidéo, application) + vocal direct ===== */
+let dernierRendu = null;
+
+async function discuterComplet(messages, m){
+  const ordre = [m.f].concat(CHAINE.filter(f => f !== m.f));
+  for(const f of ordre){
+    if(!aUneCle(f)) continue;
+    const modeleId = (f === m.f) ? m.modele : (f === "groq" ? "openai/gpt-oss-120b" : f === "dashscope" ? "qwen-turbo" : "openrouter/free");
+    const res = await fetchAvecRotation(f, "/chat/completions", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ model: modeleId, messages: messages, stream:false, temperature:0.7 })
+    });
+    if(res.attente || res.erreur || !res.reponse) continue;
+    if(!res.reponse.ok) continue;
+    const j = await res.reponse.json().catch(()=>null);
+    const txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    if(txt) return { texte: txt, fournisseur: f, modele: modeleId };
+  }
+  return { attente:true };
+}
+function extraireCode(txt){
+  const m = txt.match(/```(?:html)?\s*([\s\S]*?)```/);
+  return (m ? m[1] : txt).trim();
+}
+function ouvrirRendu(titre, info, construire){
+  $("#renduTitre").textContent = titre;
+  $("#renduInfo").textContent = info;
+  const corps = $("#renduCorps"); corps.innerHTML = "";
+  construire(corps);
+  $("#dlgRendu").showModal();
+}
+$("#btnFermerRendu").addEventListener("click", () => $("#dlgRendu").close());
+$("#btnTelecharger").addEventListener("click", () => {
+  if(!dernierRendu) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(dernierRendu.blob);
+  a.download = dernierRendu.nom; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+function briefUtilisateur(defaut){
+  const t = $("#texte").value.trim();
+  return t || window.prompt(defaut) || "";
+}
+
+async function produireSite(){
+  const brief = briefUtilisateur("Décris le site à créer (sujet, pages, style) :");
+  if(!brief) return;
+  ajouterMsg("sys", "🌐 Création du site : « " + brief.slice(0,90) + " » — génération du code complet…");
+  const r = await discuterComplet([
+    { role:"system", content:"Tu es un développeur web expert. Tu réponds UNIQUEMENT par le code HTML complet du site demandé : un seul fichier, CSS et JS intégrés, aucun texte autour, dans un bloc ```html." },
+    { role:"user", content:"Crée ce site web complet, prêt à ouvrir : " + brief }
+  ], modeleChoisi());
+  if(r.attente){ ajouterMsg("sys", "⏳ En attente de clé : aucun fournisseur prêt pour générer le site."); return; }
+  const code = extraireCode(r.texte);
+  dernierRendu = { nom:"site-claude-fab.html", blob:new Blob([code], { type:"text/html" }) };
+  ouvrirRendu("🌐 Site web prêt", "Généré par " + r.modele + " (" + FOURNISSEURS[r.fournisseur].nom + "). Aperçu ci-dessous, téléchargement en un fichier HTML autonome.", corps => {
+    const ifr = document.createElement("iframe");
+    ifr.srcdoc = code; corps.appendChild(ifr);
+  });
+  ajouterMsg("bot", "🌐 Site créé : « " + brief.slice(0,60) + " » — aperçu et téléchargement dans la fenêtre de rendu.", r.modele);
+  if(window.journaliser) journaliser("site web", brief.slice(0,120), "livré (HTML)", r.modele);
+}
+async function produireApp(){
+  const brief = briefUtilisateur("Décris l'application à créer (à quoi elle sert) :");
+  if(!brief) return;
+  ajouterMsg("sys", "📱 Création de l'application : « " + brief.slice(0,90) + " » — génération du code complet…");
+  const r = await discuterComplet([
+    { role:"system", content:"Tu es un développeur d'applications web expert. Tu réponds UNIQUEMENT par le code HTML complet de l'application demandée : un seul fichier autonome (CSS et JS intégrés, données en localStorage), aucun texte autour, dans un bloc ```html." },
+    { role:"user", content:"Crée cette application web complète et fonctionnelle : " + brief }
+  ], modeleChoisi());
+  if(r.attente){ ajouterMsg("sys", "⏳ En attente de clé : aucun fournisseur prêt pour générer l'application."); return; }
+  const code = extraireCode(r.texte);
+  dernierRendu = { nom:"application-claude-fab.html", blob:new Blob([code], { type:"text/html" }) };
+  ouvrirRendu("📱 Application prête (version web installable)",
+    "Générée par " + r.modele + ". C'est une vraie application web autonome, installable depuis Chrome. Pour un fichier .apk Android signé, la compilation se fait côté Pont (Android SDK, via Muse) : demande-la dans la conversation.",
+    corps => { const ifr = document.createElement("iframe"); ifr.srcdoc = code; corps.appendChild(ifr); });
+  ajouterMsg("bot", "📱 Application créée : « " + brief.slice(0,60) + " » — version web installable prête ; la compilation .apk passe par le Pont.", r.modele);
+  if(window.journaliser) journaliser("application", brief.slice(0,120), "livrée (web installable)", r.modele);
+}
+async function produireVideo(){
+  const brief = briefUtilisateur("Décris la vidéo (sujet, ton, durée visée) :");
+  if(!brief) return;
+  ajouterMsg("sys", "🎬 Création de la vidéo : « " + brief.slice(0,90) + " » — écriture des scènes…");
+  const r = await discuterComplet([
+    { role:"system", content:"Tu écris des vidéos courtes. Tu réponds UNIQUEMENT par un JSON : {\"titre\":\"...\",\"scenes\":[\"texte scène 1\",\"texte scène 2\",\"texte scène 3\",\"texte scène 4\"]} — 4 scènes maximum, textes courts affichables à l'écran, en français." },
+    { role:"user", content:"Vidéo : " + brief }
+  ], modeleChoisi());
+  if(r.attente){ ajouterMsg("sys", "⏳ En attente de clé : aucun fournisseur prêt pour écrire les scènes."); return; }
+  let scenes = [];
+  try {
+    const j = JSON.parse(r.texte.match(/\{[\s\S]*\}/)[0]);
+    scenes = (j.scenes || []).slice(0,4);
+  } catch(e){ scenes = []; }
+  if(!scenes.length){ ajouterMsg("sys", "❌ Le modèle n'a pas renvoyé de scènes exploitables. Réessaie."); return; }
+  ajouterMsg("sys", "🎬 " + scenes.length + " scènes écrites — rendu vidéo dans le navigateur…");
+  const W = 1280, H = 720, DUREE = 3200;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const flux = cv.captureStream(30);
+  const rec = new MediaRecorder(flux, { mimeType:"video/webm" });
+  const morceaux = [];
+  rec.ondataavailable = e => { if(e.data.size) morceaux.push(e.data); };
+  const fini = new Promise(res => rec.onstop = res);
+  function dessinerScene(i, t){
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0, i % 2 ? "#17122e" : "#0e1a2e");
+    g.addColorStop(1, i % 2 ? "#0e1a2e" : "#17122e");
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = "rgba(139,92,246,.5)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(W/2, 210, 90 + 14*Math.sin(t/500), 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = "rgba(34,211,238,.7)";
+    ctx.beginPath(); ctx.arc(W/2, 210, 120 + 10*Math.cos(t/600), 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = "#eceaf6"; ctx.textAlign = "center";
+    ctx.font = "700 44px system-ui, sans-serif";
+    const mots = scenes[i].split(" "); const lignes = []; let ligne = "";
+    for(const mot of mots){ if((ligne + " " + mot).length > 34){ lignes.push(ligne); ligne = mot; } else ligne = (ligne + " " + mot).trim(); }
+    if(ligne) lignes.push(ligne);
+    lignes.slice(0,4).forEach((l, k) => ctx.fillText(l, W/2, 430 + k*56));
+    ctx.font = "500 24px system-ui, sans-serif"; ctx.fillStyle = "#9a97b8";
+    ctx.fillText("Claude Fab · scène " + (i+1) + "/" + scenes.length, W/2, H - 42);
+  }
+  rec.start();
+  for(let i = 0; i < scenes.length; i++){
+    const debut = performance.now();
+    await new Promise(res => {
+      (function boucle(){
+        const t = performance.now() - debut;
+        dessinerScene(i, t);
+        if(t < DUREE) requestAnimationFrame(boucle); else res();
+      })();
+    });
+  }
+  rec.stop(); await fini;
+  const blob = new Blob(morceaux, { type:"video/webm" });
+  dernierRendu = { nom:"video-claude-fab.webm", blob: blob };
+  ouvrirRendu("🎬 Vidéo prête (rendu navigateur)",
+    "Scènes écrites par " + r.modele + ", rendues dans ton navigateur au format webm. C'est le rendu rapide intégré ; les gros rendus (OpenMontage, FFmpeg, voix et musique) passent par le Pont, via Muse.",
+    corps => {
+      const v = document.createElement("video");
+      v.controls = true; v.src = URL.createObjectURL(blob); corps.appendChild(v);
+    });
+  ajouterMsg("bot", "🎬 Vidéo rendue : « " + brief.slice(0,60) + " » (" + scenes.length + " scènes, webm) — lecture et téléchargement dans la fenêtre de rendu.", r.modele);
+  if(window.journaliser) journaliser("vidéo", brief.slice(0,120), "livrée (webm)", r.modele);
+}
+$("#btnSite").addEventListener("click", produireSite);
+$("#btnVideo").addEventListener("click", produireVideo);
+$("#btnApp").addEventListener("click", produireApp);
+/* ===== Vocal direct : micro -> (Whisper ou reconnaissance Chrome) -> LLM -> voix Orpheus ===== */
+let vocalActif = false, reco = null, fluxMicro = null, recMicro = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function parler(texte){
+  return new Promise(async resolve => {
+    if(aUneCle("groq")){
+      const res = await fetchAvecRotation("groq", "/audio/speech", {
+        method:"POST", headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ model:"canopylabs/orpheus-v1-english", input: texte.slice(0,900), voice:"troy", response_format:"wav" })
+      });
+      if(res.reponse && res.reponse.ok){
+        const blob = await res.reponse.blob();
+        const a = new Audio(URL.createObjectURL(blob));
+        a.onended = resolve; a.onerror = resolve;
+        a.play().catch(resolve);
+        return;
+      }
+    }
+    if("speechSynthesis" in window){
+      const u = new SpeechSynthesisUtterance(texte.slice(0, 400));
+      u.lang = "fr-FR"; u.onend = resolve; u.onerror = resolve;
+      speechSynthesis.speak(u);
+    } else resolve();
+  });
+}
+async function tourVocal(texteUser){
+  if(!texteUser || !vocalActif) return;
+  $("#texte").value = texteUser;
+  const avant = historique.length;
+  await envoyer();
+  const nouv = historique.slice(avant).filter(h => h.role === "assistant");
+  if(nouv.length && vocalActif){
+    await parler(contenuTexte(nouv[nouv.length-1].content));
+  }
+  if(vocalActif) ecouterMicro();
+}
+function ecouterMicro(){
+  if(!vocalActif) return;
+  if(SR){
+    reco = new SR();
+    reco.lang = "fr-FR"; reco.interimResults = false; reco.maxAlternatives = 1;
+    reco.onresult = e => { const t = e.results[0][0].transcript; tourVocal(t); };
+    reco.onerror = () => { if(vocalActif) setTimeout(ecouterMicro, 600); };
+    reco.onend = () => {};
+    try { reco.start(); } catch(e){ setTimeout(ecouterMicro, 600); }
+  } else {
+    navigator.mediaDevices.getUserMedia({ audio:true }).then(stream => {
+      fluxMicro = stream;
+      recMicro = new MediaRecorder(stream);
+      const parts = [];
+      recMicro.ondataavailable = e => { if(e.data.size) parts.push(e.data); };
+      recMicro.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        if(!vocalActif) return;
+        const blob = new Blob(parts, { type:"audio/webm" });
+        const fichier = new File([blob], "micro.webm", { type:"audio/webm" });
+        if(!aUneCle("groq")){ ajouterMsg("sys", "🎙️ Mode direct : sans reconnaissance Chrome, il faut une clé Groq (Whisper)."); arreterVocal(); return; }
+        const fd = new FormData(); fd.append("file", fichier); fd.append("model", "whisper-large-v3-turbo");
+        const res = await fetchAvecRotation("groq", "/audio/transcriptions", { method:"POST", body: fd });
+        if(res.reponse && res.reponse.ok){
+          const j = await res.reponse.json().catch(()=>null);
+          if(j && j.text) { tourVocal(j.text); return; }
+        }
+        if(vocalActif) ecouterMicro();
+      };
+      recMicro.start();
+      setTimeout(() => { if(recMicro && recMicro.state === "recording") recMicro.stop(); }, 6000);
+    }).catch(() => { ajouterMsg("sys", "🎙️ Micro refusé par le navigateur."); arreterVocal(); });
+  }
+}
+function arreterVocal(){
+  vocalActif = false;
+  $("#btnVocal").classList.remove("actif");
+  $("#btnVocal").textContent = "🎧 Parler à Muse en direct";
+  try { if(reco) reco.abort(); } catch(e){}
+  try { if(recMicro && recMicro.state === "recording") recMicro.stop(); } catch(e){}
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+}
+$("#btnVocal").addEventListener("click", () => {
+  if(vocalActif){ arreterVocal(); ajouterMsg("sys", "🎧 Conversation vocale arrêtée."); return; }
+  vocalActif = true;
+  $("#btnVocal").classList.add("actif");
+  $("#btnVocal").textContent = "🎧 En écoute… (clique pour arrêter)";
+  ajouterMsg("sys", "🎧 Conversation vocale en direct avec Muse : parle, je t'écoute, je te réponds à voix haute — et je transmets à Claude Fab ce qui doit être exécuté. Clique à nouveau sur le bouton pour arrêter.");
+  ecouterMicro();
+});
+</script>
+<script>
+"use strict";
+/* ===== Le raccord Muse : missions, résultats, journal (côté interface) ===== */
+function lireJournal(){
+  try { return JSON.parse(localStorage.getItem("claudefab_journal") || "[]"); }
+  catch(e){ return []; }
+}
+window.journaliser = function(type, demande, statut, modele){
+  const j = lireJournal();
+  j.push({ date:new Date().toISOString(), type:type, demande:demande, statut:statut, modele:modele || "" });
+  localStorage.setItem("claudefab_journal", JSON.stringify(j.slice(-200)));
+};
+function rendreJournal(){
+  const zone = $("#listeJournal"); zone.innerHTML = "";
+  const j = lireJournal().slice().reverse();
+  if(!j.length){
+    zone.innerHTML = "<p style='color:var(--mut);font-size:13px'>Aucune mission pour l'instant. Demande quelque chose à Muse, ou produis un site, une application, une vidéo.</p>";
+    return;
+  }
+  j.forEach(e => {
+    const d = document.createElement("div");
+    d.className = "lignecle";
+    const s = document.createElement("span");
+    s.textContent = new Date(e.date).toLocaleString("fr-FR") + " · " + e.type + " · " + e.statut + (e.modele ? " · " + e.modele : "") + " — " + e.demande;
+    d.appendChild(s); zone.appendChild(d);
+  });
+}
+$("#btnJournal").addEventListener("click", () => { rendreJournal(); $("#dlgJournal").showModal(); });
+$("#btnFermerJournal").addEventListener("click", () => $("#dlgJournal").close());
+$("#btnExporterJournal").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(lireJournal(), null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "journal-missions-claude-fab.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+</script>
+</body>
+</html>
